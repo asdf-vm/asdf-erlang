@@ -105,7 +105,7 @@ ensure_kerl_config_opts() {
 set_unixodbc_opt() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
         # If no unixodbc is installed, then skip.
-        if ! brew --prefix unixodbc >/dev/null 2>&1; then
+        if ! brew --prefix --installed unixodbc >/dev/null 2>&1; then
             return
         fi
 
@@ -147,7 +147,7 @@ set_unixodbc_opt() {
 
 add_openjdk_to_path() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
-        if ! brew --prefix openjdk >/dev/null 2>&1; then
+        if ! brew --prefix --installed openjdk >/dev/null 2>&1; then
             return
         fi
 
@@ -188,16 +188,18 @@ set_ssl_opt() {
             return
         fi
 
-        # Only set the ssl option for newer erlang versions that use openssl@3.
-        if ! brew --prefix openssl@3 >/dev/null 2>&1; then
-            echo "[asdf-erlang] ⚠️ Skipping setting --with-ssl in KERL_CONFIGURE_OPTIONS. brew prefix path for openssl@3 not found."
+        # Only set the ssl option for newer erlang versions that use openssl@3 or later.
+        # Prefer openssl@3; use openssl@4 when Homebrew has replaced openssl@3 with it.
+        local openssl_prefix
+        if ! openssl_prefix=$(brew --prefix --installed openssl@3 2>/dev/null) && ! openssl_prefix=$(brew --prefix --installed openssl@4 2>/dev/null); then
+            echo "[asdf-erlang] ⚠️ Skipping setting --with-ssl in KERL_CONFIGURE_OPTIONS. Neither openssl@3 nor openssl@4 is installed."
             return
         fi
 
         # If openssl is not already in KERL_CONFIGURE_OPTIONS, then add it.
         if [[ ! "$KERL_CONFIGURE_OPTIONS" =~ openssl ]]; then
             local kerl_ssl_opt
-            kerl_ssl_opt=" --with-ssl=$(brew --prefix openssl@3)"
+            kerl_ssl_opt=" --with-ssl=$openssl_prefix"
             export KERL_CONFIGURE_OPTIONS+=" $kerl_ssl_opt"
             echo "[asdf-erlang] 🛟 Added openssl to KERL_CONFIGURE_OPTIONS: $kerl_ssl_opt"
         fi
